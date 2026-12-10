@@ -1,0 +1,11 @@
+"use client";
+import { FormEvent, useState } from "react";
+import Link from "next/link";
+import { getSupabase } from "@/lib/supabase";
+export default function LoginPage() {
+ const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+ async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");try{const {error}=await getSupabase().auth.signInWithPassword({email:email.trim(),password});if(error)throw error;window.location.href="/feed";}catch(err){setError(err instanceof Error?err.message:"Unable to sign in.");}finally{setBusy(false);}}
+ return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:24,background:"#090909",color:"#f3eee4"}}><section style={{width:"min(440px,100%)",border:"1px solid #403829",borderRadius:14,padding:32,background:"#12110f"}}><p style={{textAlign:"center",color:"#d8bb83",letterSpacing:4,fontSize:11}}>ADOLESTAR</p><h1 style={{fontFamily:"Georgia,serif",fontWeight:400,letterSpacing:5,textAlign:"center",fontSize:30}}>HOS CENTRAL</h1><p style={{textAlign:"center",color:"#aaa398",fontSize:13,marginBottom:28}}>Secure member sign-in</p><form onSubmit={submit} style={{display:"grid",gap:14}}><label>Email address<input required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} style={field}/></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} style={field}/></label>{error&&<p role="alert" style={{color:"#ef9b91",fontSize:13}}>{error}</p>}<button disabled={busy} style={button}>{busy?"Signing in…":"Sign in"}</button></form><p style={{fontSize:12,color:"#aaa398",textAlign:"center",marginTop:20}}>Access is limited to approved, active HOS members.</p><p style={{textAlign:"center",marginTop:18,fontSize:12}}><Link href="/" style={{color:"#d8bb83"}}>Return to headquarters</Link></p></section></main>;
+}
+const field={display:"block",width:"100%",marginTop:7,padding:"12px 13px",border:"1px solid #484034",borderRadius:7,background:"#090909",color:"#f3eee4"};
+const button={padding:13,border:0,borderRadius:7,background:"linear-gradient(90deg,#8d7448,#c4a66d)",color:"#111",fontWeight:700,cursor:"pointer"};
