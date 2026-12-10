@@ -2,13 +2,17 @@
   "name": "hos-central",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
   "dependencies": {
     "@supabase/supabase-js": "2.57.4",
     "lucide-react": "0.468.0",
-    "next": "15.5.6",
-    "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "next": "15.5.29",
+    "react": "19.1.2",
+    "react-dom": "19.1.2"
   },
   "devDependencies": {
     "@types/node": "22.18.6",
