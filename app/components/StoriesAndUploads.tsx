@@ -2,7 +2,8 @@
 import { ChangeEvent,FormEvent,useCallback,useEffect,useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 type Story={id:string;uploader_id:string;media_path:string;file_name:string;mime_type:string;caption:string|null;created_at:string;expires_at:string;display_name:string;agent_number:string|null;url:string};
-type Profile={id:string;display_name:string;agent_number:string|null;branch_id:string|null;status:string};\ntype Snap={id:string;uploader_id:string;media_path:string;file_name:string;mime_type:string;caption:string|null;created_at:string;display_name:string;agent_number:string|null;url:string};
+type Profile={id:string;display_name:string;agent_number:string|null;branch_id:string|null;status:string};
+type Snap={id:string;uploader_id:string;media_path:string;file_name:string;mime_type:string;caption:string|null;created_at:string;display_name:string;agent_number:string|null;url:string};
 const MAX_BYTES=50*1024*1024;
 const ALLOWED=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/quicktime"];
 const panel={border:"1px solid #302d27",background:"linear-gradient(145deg,#151412,#0e0e0d)",borderRadius:10,padding:16} as const;
