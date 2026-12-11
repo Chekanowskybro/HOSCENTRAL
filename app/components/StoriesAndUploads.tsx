@@ -2,19 +2,25 @@
 import { ChangeEvent,FormEvent,useCallback,useEffect,useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 type Story={id:string;uploader_id:string;media_path:string;file_name:string;mime_type:string;caption:string|null;created_at:string;expires_at:string;display_name:string;agent_number:string|null;url:string};
-type Profile={id:string;display_name:string;agent_number:string|null;branch_id:string|null;status:string};
+type Profile={id:string;display_name:string;agent_number:string|null;branch_id:string|null;status:string};\ntype Snap={id:string;uploader_id:string;media_path:string;file_name:string;mime_type:string;caption:string|null;created_at:string;display_name:string;agent_number:string|null;url:string};
 const MAX_BYTES=50*1024*1024;
 const ALLOWED=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/quicktime"];
 const panel={border:"1px solid #302d27",background:"linear-gradient(145deg,#151412,#0e0e0d)",borderRadius:10,padding:16} as const;
 export default function StoriesAndUploads(){
- const [me,setMe]=useState<Profile|null>(null),[stories,setStories]=useState<Story[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(""),[file,setFile]=useState<File|null>(null),[caption,setCaption]=useState(""),[kind,setKind]=useState<"story"|"snap">("story"),[preview,setPreview]=useState(""),[viewer,setViewer]=useState<Story|null>(null);
+ const [me,setMe]=useState<Profile|null>(null),[stories,setStories]=useState<Story[]>([]),[snaps,setSnaps]=useState<Snap[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(""),[file,setFile]=useState<File|null>(null),[caption,setCaption]=useState(""),[kind,setKind]=useState<"story"|"snap">("story"),[preview,setPreview]=useState(""),[viewer,setViewer]=useState<Story|null>(null),[snapViewer,setSnapViewer]=useState<Snap|null>(null);
  const [db]=useState(()=>getSupabase());
  const load=useCallback(async()=>{const {data:{user}}=await db.auth.getUser();if(!user){window.location.href="/login";return;}const {data:profile,error:profileError}=await db.from("profiles").select("id,display_name,agent_number,branch_id,status").eq("id",user.id).maybeSingle();if(profileError||!profile||profile.status!=="Active"){setNotice(profileError?.message??"Active member access is required.");setLoading(false);return;}setMe(profile as Profile);
  const {data,error}=await db.from("stories").select("id,uploader_id,media_path,file_name,mime_type,caption,created_at,expires_at").eq("moderation_status","visible").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(40);
  if(error){setNotice(error.message);setLoading(false);return;}
  const rows=data??[];const ids=[...new Set(rows.map(x=>x.uploader_id))];let profiles:Record<string,{display_name:string;agent_number:string|null}>={};if(ids.length){const {data:p}=await db.from("profiles").select("id,display_name,agent_number").in("id",ids);(p??[]).forEach(x=>profiles[x.id]=x);}
  const signed=await Promise.all(rows.map(async x=>{const {data:signedData}=await db.storage.from("hos-media").createSignedUrl(x.media_path,3600);return {...x,display_name:profiles[x.uploader_id]?.display_name??"HOS Agent",agent_number:profiles[x.uploader_id]?.agent_number??null,url:signedData?.signedUrl??""} as Story;}));
- setStories(signed.filter(x=>x.url));setLoading(false);
+ setStories(signed.filter(x=>x.url));
+ const {data:snapRows,error:snapError}=await db.from("snaps").select("id,uploader_id,media_path,file_name,mime_type,caption,created_at").eq("moderation_status","visible").order("created_at",{ascending:false}).limit(30);
+ if(snapError){setNotice(snapError.message);setLoading(false);return;}
+ const snapData=snapRows??[];const snapIds=[...new Set(snapData.map(x=>x.uploader_id))];let snapProfiles:Record<string,{display_name:string;agent_number:string|null}>={};
+ if(snapIds.length){const {data:p}=await db.from("profiles").select("id,display_name,agent_number").in("id",snapIds);(p??[]).forEach(x=>snapProfiles[x.id]=x);}
+ const signedSnaps=await Promise.all(snapData.map(async x=>{const {data:signedData}=await db.storage.from("hos-media").createSignedUrl(x.media_path,3600);return {...x,display_name:snapProfiles[x.uploader_id]?.display_name??"HOS Agent",agent_number:snapProfiles[x.uploader_id]?.agent_number??null,url:signedData?.signedUrl??""} as Snap;}));
+ setSnaps(signedSnaps.filter(x=>x.url));setLoading(false);
  },[db]);
  useEffect(()=>{void load();},[load]);
  function chooseFile(e:ChangeEvent<HTMLInputElement>){const selected=e.target.files?.[0]??null;setNotice("");if(!selected){setFile(null);setPreview("");return;}if(!ALLOWED.includes(selected.type)){setNotice("Choose a JPG, PNG, WebP, GIF, MP4, or MOV file.");e.target.value="";return;}if(selected.size>MAX_BYTES){setNotice("This file is larger than the 50 MB upload limit.");e.target.value="";return;}setFile(selected);setPreview(URL.createObjectURL(selected));}
@@ -35,6 +41,10 @@ export default function StoriesAndUploads(){
  <button type="button" onClick={()=>{setKind("story");document.getElementById("story-upload")?.scrollIntoView({behavior:"smooth",block:"center"});}} style={{...storyTile,borderStyle:"dashed"}}><span style={{fontSize:30,color:"#d8bb83"}}>＋</span><small>ADD STORY</small></button>
  {loading?<span style={{color:"#aaa398",fontSize:12,padding:18}}>Loading Stories…</span>:stories.map(s=><button type="button" key={s.id} onClick={()=>setViewer(s)} style={storyTile}><span style={{fontFamily:"Georgia,serif",fontSize:25,color:"#e0c58c"}}>{s.display_name.slice(0,1)}</span><small>{s.display_name}</small><em>{remaining(s.expires_at)}</em></button>)}
  {!loading&&stories.length===0&&<span style={{color:"#aaa398",fontSize:12,padding:18}}>No active Stories yet. Start the first one.</span>}
+ </div>
+ <div style={{borderTop:"1px solid #302d27",paddingTop:14,marginTop:8}}>
+ <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:12}}><h3 style={{fontFamily:"Georgia,serif",fontWeight:400,fontSize:18,margin:0}}>The Snap Archive</h3><small style={{color:"#8f887e"}}>Permanent member moments</small></div>
+ {loading?<p style={{color:"#aaa398",fontSize:12}}>Loading Snaps…</p>:snaps.length===0?<p style={{color:"#aaa398",fontSize:12}}>No Snaps have been published yet.</p>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(112px,1fr))",gap:9}}>{snaps.map(s=><button type="button" key={s.id} onClick={()=>setSnapViewer(s)} style={{border:"1px solid #494133",borderRadius:8,padding:0,overflow:"hidden",background:"#090909",color:"#eee8dd",textAlign:"left",cursor:"pointer"}}>{s.mime_type.startsWith("video/")?<video src={s.url} muted playsInline style={{width:"100%",height:118,objectFit:"cover",display:"block"}}/>:<img src={s.url} alt={s.caption??"Member Snap"} loading="lazy" style={{width:"100%",height:118,objectFit:"cover",display:"block"}}/>}<span style={{display:"block",padding:"7px 8px",fontSize:11,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{s.display_name}</span></button>)}</div>}
  </div>
  <form id="story-upload" onSubmit={publish} style={{borderTop:"1px solid #302d27",paddingTop:16,marginTop:10,display:"grid",gap:12}}>
  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><strong style={{fontFamily:"Georgia,serif",fontWeight:400,fontSize:18}}>Share visual media</strong><div style={{display:"flex",gap:6}}><button type="button" onClick={()=>setKind("story")} style={kind==="story"?activeTab:tab}>24-hour Story</button><button type="button" disabled={!me?.branch_id} onClick={()=>setKind("snap")} style={!me?.branch_id?{...tab,opacity:.35,cursor:"not-allowed"}:kind==="snap"?activeTab:tab}>Permanent Snap</button></div></div>
