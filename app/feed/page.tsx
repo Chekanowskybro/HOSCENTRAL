@@ -2,6 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
+import StoriesAndUploads from "@/app/components/StoriesAndUploads";
 type Profile={id:string;display_name:string;agent_number:string|null;status:string};
 type Post={id:string;author_id:string;body:string;created_at:string;moderation_status:string};
 export default function FeedPage(){
@@ -14,6 +15,7 @@ export default function FeedPage(){
  return <main style={{minHeight:"100vh",background:"#090909",color:"#f3eee4",padding:"28px 18px 60px"}}><div style={{maxWidth:900,margin:"0 auto"}}>
  <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,borderBottom:"1px solid #302d27",paddingBottom:18,marginBottom:24}}><div><div style={{color:"#d8bb83",fontSize:10,letterSpacing:3}}>ADOLESTAR · MEMBER NETWORK</div><h1 style={{fontFamily:"Georgia,serif",fontWeight:400,letterSpacing:3,margin:"7px 0 0"}}>THE GLOBAL FEED</h1></div><div style={{display:"flex",gap:14,alignItems:"center",fontSize:12}}><Link href="/" style={{color:"#d8bb83"}}>Headquarters</Link><button onClick={signOut} style={quietButton}>Sign out</button></div></header>
  {profile&&<p style={{color:"#aaa398",fontSize:13,marginBottom:18}}>Signed in as <strong style={{color:"#e8dfcf"}}>{profile.display_name}</strong>{profile.agent_number?" · "+profile.agent_number:""}</p>}
+ <StoriesAndUploads/>
  <form onSubmit={publish} style={panel}><label htmlFor="post" style={{display:"block",fontFamily:"Georgia,serif",fontSize:20,marginBottom:12}}>Share an update with the Agency</label><textarea id="post" maxLength={3000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Write an update for active members across the network…" style={{width:"100%",minHeight:115,resize:"vertical",padding:14,border:"1px solid #484034",borderRadius:8,background:"#090909",color:"#f3eee4",font:"14px/1.6 Arial,sans-serif"}}/><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:10}}><small style={{color:"#aaa398"}}>{draft.length}/3000</small><button disabled={busy||!draft.trim()} style={button}>{busy?"Publishing…":"Publish update"}</button></div></form>
  {notice&&<p role="status" style={{color:"#e8bd86",fontSize:13,margin:"14px 0"}}>{notice}</p>}
  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",margin:"26px 0 12px"}}><h2 style={{fontFamily:"Georgia,serif",fontWeight:400,letterSpacing:1,fontSize:22,margin:0}}>Latest updates</h2><button onClick={()=>void load()} style={quietButton}>Refresh</button></div>
