@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, MessageCircle, Plus, Send, Users, Megaphone, Hash, RefreshCw } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
@@ -15,7 +15,7 @@ export default function MessagesPage(){
  const [me,setMe]=useState<Profile|null>(null),[people,setPeople]=useState<Profile[]>([]),[conversations,setConversations]=useState<Conversation[]>([]);
  const [members,setMembers]=useState<Record<string,string[]>>({}),[active,setActive]=useState(""),[messages,setMessages]=useState<Message[]>([]);
  const [names,setNames]=useState<Record<string,Profile>>({}),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState("");
- const [tab,setTab]=useState<"direct"|"group"|"announcement">("group");
+ const [tab,setTab]=useState<"direct"|"group"|"announcement">("group"),[search,setSearch]=useState("");
  const load=useCallback(async()=>{
   setNotice("");
   const {data:{user}}=await db.auth.getUser();
@@ -52,7 +52,7 @@ export default function MessagesPage(){
  },[db,active,me]);
  const current=conversations.find(c=>c.id===active);
  const title=(c:Conversation)=>c.kind==="direct"?(members[c.id]??[]).filter(id=>id!==me?.id).map(id=>names[id]?.display_name??"Member").join(", ")||"Direct conversation":c.name;
- const visible=conversations.filter(c=>c.kind===tab);
+ const visible=conversations.filter(c=>c.kind===tab && title(c).toLowerCase().includes(search.toLowerCase()));\n const matchingPeople=people.filter(p=>p.display_name.toLowerCase().includes(search.toLowerCase())||(p.agent_number??"").toLowerCase().includes(search.toLowerCase()));
  async function openDirect(person:Profile){setBusy(true);setNotice("");const {data,error}=await db.rpc("start_direct_conversation",{target_profile_id:person.id});if(error)setNotice(error.message);else{await load();setActive(data as string);setTab("direct");}setBusy(false);}
  async function send(e:FormEvent){e.preventDefault();if(!draft.trim()||!active||busy)return;setBusy(true);setNotice("");const {data:{user}}=await db.auth.getUser();const {error}=await db.from("messages").insert({conversation_id:active,sender_id:user?.id,body:draft.trim()});if(error)setNotice(error.message);else setDraft("");setBusy(false);}
  const tabs=[{id:"group" as const,label:"Channels",icon:Hash},{id:"direct" as const,label:"Direct",icon:MessageCircle},{id:"announcement" as const,label:"Announcements",icon:Megaphone}];
@@ -62,9 +62,9 @@ export default function MessagesPage(){
  <div style={{display:"grid",gridTemplateColumns:"minmax(260px,340px) minmax(0,1fr)",gap:16,alignItems:"start"}}>
  <aside style={{...panel,padding:14}}>
  <div style={{display:"flex",gap:5,marginBottom:14}}>{tabs.map(t=><button key={t.id} onClick={()=>setTab(t.id)} style={{...tabButton,background:tab===t.id?"#9a8053":"#171614",color:tab===t.id?"#111":"#d5cec2"}}><t.icon size={13}/>{t.label}</button>)}</div>
- <div style={{fontSize:10,color:gold,letterSpacing:2,margin:"10px 0"}}>{tab==="group"?"YOUR PRIVATE CHANNELS":tab==="direct"?"DIRECT CONVERSATIONS":"OFFICIAL NOTICES"}</div>
+ <div style={{fontSize:10,color:gold,letterSpacing:2,margin:"10px 0"}}>{tab==="group"?"YOUR PRIVATE CHANNELS":tab==="direct"?"DIRECT CONVERSATIONS":"OFFICIAL NOTICES"}</div><input aria-label="Search conversations and members" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search channels or members…" style={searchStyle}/>
  {loading?<p style={{color:muted,fontSize:13}}>Loading conversations…</p>:visible.length===0?<p style={{color:muted,fontSize:13,lineHeight:1.6}}>{tab==="group"?"No channel memberships are available on this account yet.":tab==="direct"?"Start a private conversation with an active member below.":"No announcements are available to your account yet."}</p>:visible.map(c=><button key={c.id} onClick={()=>setActive(c.id)} style={{...conversationButton,borderColor:active===c.id?"#8c754d":"#302d27",background:active===c.id?"#201c15":"transparent"}}><span style={{color:gold}}>{c.kind==="direct"?<MessageCircle size={17}/>:c.kind==="announcement"?<Megaphone size={17}/>:<Hash size={17}/>}</span><span style={{minWidth:0,textAlign:"left"}}><strong style={{display:"block",fontSize:14,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{title(c)}</strong><small style={{display:"block",color:muted,marginTop:4}}>{members[c.id]?.length??0} members</small></span></button>)}
- <div style={{borderTop:"1px solid #302d27",marginTop:15,paddingTop:13}}><div style={{fontSize:10,color:gold,letterSpacing:2,marginBottom:9}}>START A DIRECT MESSAGE</div><div style={{maxHeight:260,overflowY:"auto"}}>{people.map(p=><button key={p.id} onClick={()=>void openDirect(p)} disabled={busy} style={personButton}><span style={avatar}>{p.display_name.slice(0,1).toUpperCase()}</span><span style={{textAlign:"left",minWidth:0}}><strong style={{display:"block",fontSize:12,fontWeight:500}}>{p.display_name}</strong><small style={{color:muted,fontSize:10}}>{p.agent_number??"Active member"}</small></span><Plus size={14} style={{marginLeft:"auto",color:gold}}/></button>)}</div></div>
+ <div style={{borderTop:"1px solid #302d27",marginTop:15,paddingTop:13}}><div style={{fontSize:10,color:gold,letterSpacing:2,marginBottom:9}}>START A DIRECT MESSAGE</div><div style={{maxHeight:260,overflowY:"auto"}}>{matchingPeople.length===0?<p style={{fontSize:11,color:muted}}>No matching active members.</p>:matchingPeople.map(p=><button key={p.id} onClick={()=>void openDirect(p)} disabled={busy} style={personButton}><span style={avatar}>{p.display_name.slice(0,1).toUpperCase()}</span><span style={{textAlign:"left",minWidth:0}}><strong style={{display:"block",fontSize:12,fontWeight:500}}>{p.display_name}</strong><small style={{color:muted,fontSize:10}}>{p.agent_number??"Active member"}</small></span><Plus size={14} style={{marginLeft:"auto",color:gold}}/></button>)}</div></div>
  </aside>
  <section style={{...panel,minHeight:600,display:"flex",flexDirection:"column",overflow:"hidden"}}>
  {current?<><div style={{padding:"16px 18px",borderBottom:"1px solid #302d27"}}><div style={{font:"23px Georgia,serif"}}>{title(current)}</div><div style={{fontSize:10,color:muted,letterSpacing:1,marginTop:5}}>{current.kind==="direct"?"PRIVATE DIRECT MESSAGE":current.kind==="announcement"?"AUTHORIZED ANNOUNCEMENT":"PRIVATE CHANNEL"} · {(members[current.id]??[]).length} MEMBERS</div></div>
@@ -74,7 +74,7 @@ export default function MessagesPage(){
  <p style={{textAlign:"center",color:"#777168",fontSize:10,marginTop:18,letterSpacing:1}}>HOS CENTRAL · SECURE MEMBER COMMUNICATIONS</p>
  </div></main>;
 }
-const quiet:React.CSSProperties={display:"flex",alignItems:"center",gap:7,border:"1px solid #484034",borderRadius:6,padding:"8px 11px",background:"transparent",color:"#d8bb83",cursor:"pointer"};
+const searchStyle:React.CSSProperties={width:"100%",background:"#090909",border:"1px solid #39352e",borderRadius:6,padding:"10px 11px",color:"#f3eee4",font:"12px Arial",outline:"none",marginBottom:12};\nconst quiet:React.CSSProperties={display:"flex",alignItems:"center",gap:7,border:"1px solid #484034",borderRadius:6,padding:"8px 11px",background:"transparent",color:"#d8bb83",cursor:"pointer"};
 const tabButton:React.CSSProperties={display:"flex",alignItems:"center",justifyContent:"center",gap:5,flex:1,border:0,borderRadius:5,padding:"9px 5px",fontSize:10,cursor:"pointer"};
 const conversationButton:React.CSSProperties={width:"100%",display:"flex",alignItems:"center",gap:11,border:"1px solid",borderRadius:7,padding:10,marginBottom:6,color:"#eee8dd",cursor:"pointer"};
 const personButton:React.CSSProperties={width:"100%",display:"flex",alignItems:"center",gap:9,border:0,borderBottom:"1px solid #24221e",padding:"8px 3px",background:"transparent",color:"#eee8dd",cursor:"pointer"};
